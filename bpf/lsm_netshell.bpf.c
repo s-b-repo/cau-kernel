@@ -267,7 +267,8 @@ int cau_netshell_guard(unsigned long long *ctx)
 	RD(name, dentry->d_name.name);
 	if (!name)
 		return 0;
-	bpf_probe_read_kernel_str(key.name, sizeof(key.name), name);
+	if (bpf_probe_read_kernel_str(key.name, sizeof(key.name), name) < 0)
+		return 0;
 	__builtin_memcpy(e.exe, key.name, sizeof(e.exe));
 
 	if (memfd != MODE_OFF && key.name[0] == 'm' && key.name[1] == 'e' && key.name[2] == 'm' &&
@@ -308,8 +309,9 @@ int cau_netshell_guard(unsigned long long *ctx)
 		RD(fds, fdt->fd);
 		if (!fds)
 			return 0;
-		bpf_probe_read_kernel(&in, sizeof(in), &fds[0]);
-		bpf_probe_read_kernel(&out, sizeof(out), &fds[1]);
+		if (bpf_probe_read_kernel(&in, sizeof(in), &fds[0]) != 0 ||
+		    bpf_probe_read_kernel(&out, sizeof(out), &fds[1]) != 0)
+			return 0;
 		if (inet_peer(in, &e) && inet_peer(out, &e)) {
 			int deny = mode == MODE_DENY;
 

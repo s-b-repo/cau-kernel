@@ -64,3 +64,16 @@ func TestPinPathsAreUnderPinDir(t *testing.T) {
 		}
 	}
 }
+
+func TestAttachLSMErrorExplainsEBUSY(t *testing.T) {
+	ebusy := attachLSMError("LSM", syscall.EBUSY)
+	for _, want := range []string{"EBUSY", "CONFIG_FUNCTION_TRACER=y", "CONFIG_DYNAMIC_FTRACE=y"} {
+		if !strings.Contains(ebusy.Error(), want) {
+			t.Errorf("EBUSY message missing %q: %s", want, ebusy)
+		}
+	}
+	other := attachLSMError("cau_task_kill", syscall.EPERM)
+	if !strings.Contains(other.Error(), "CONFIG_BPF_LSM") || !strings.Contains(other.Error(), "cau_task_kill") {
+		t.Errorf("non-EBUSY message unexpected: %s", other)
+	}
+}

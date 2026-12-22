@@ -85,7 +85,7 @@ func LoadNetshell(cfg NetshellConfig) (*NetshellGuard, error) {
 	}
 	if g.lnk, err = link.AttachLSM(link.LSMOptions{Program: p}); err != nil {
 		g.Close()
-		return nil, fmt.Errorf("enforce: attach LSM (need CONFIG_BPF_LSM and `bpf` in /sys/kernel/security/lsm): %w", err)
+		return nil, attachLSMError("LSM", err)
 	}
 	return g, nil
 }

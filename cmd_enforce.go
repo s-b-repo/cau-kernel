@@ -132,17 +132,29 @@ func enforceNetshell(args []string, stdout, stderr io.Writer) int {
 		return failf(stderr, exitUsage, "%v", err)
 	}
 	var log io.Writer
+	var logFile *os.File
 	var undecodable int
 	if *logPath != "" {
-		f, err := os.OpenFile(*logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		f, err := os.OpenFile(*logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY|syscall.O_NOFOLLOW, 0o600)
 		if err != nil {
 			return failf(stderr, exitFailed, "open event log: %v", err)
 		}
-		defer f.Close()
+		logFile = f
 		log = f
+	}
+	closeLog := func() error {
+		if logFile == nil {
+			return nil
+		}
+		err := logFile.Close()
+		logFile = nil
+		return err
 	}
 	g, err := enforce.LoadNetshell(cfg)
 	if err != nil {
+		if cerr := closeLog(); cerr != nil {
+			fmt.Fprintf(stderr, "[WARN] close event log: %v\n", cerr)
+		}
 		return failf(stderr, exitFailed, "%v", err)
 	}
 	defer g.Close()
@@ -156,7 +168,9 @@ func enforceNetshell(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintln(stdout, string(line))
 		if log != nil {
-			fmt.Fprintln(log, string(line))
+			if _, werr := fmt.Fprintln(log, string(line)); werr != nil {
+				fmt.Fprintf(stderr, "[WARN] write event log: %v\n", werr)
+			}
 		}
 	}, func(derr error) {
 		// A record the decoder cannot read is an event the operator would
@@ -170,6 +184,9 @@ func enforceNetshell(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintln(stderr, "[*] detaching network-shell guard (policy lifted)")
 	if undecodable > 1 {
 		fmt.Fprintf(stderr, "[WARN] %d events could not be decoded and were dropped\n", undecodable)
+	}
+	if cerr := closeLog(); cerr != nil {
+		return failf(stderr, exitFailed, "close event log: %v", cerr)
 	}
 	if err != nil {
 		return failf(stderr, exitFailed, "%v", err)

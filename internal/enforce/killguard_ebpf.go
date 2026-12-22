@@ -97,7 +97,7 @@ func LoadKillGuard(objPath string) (*KillGuard, error) {
 		l, err := link.AttachLSM(link.LSMOptions{Program: p})
 		if err != nil {
 			g.teardown()
-			return nil, fmt.Errorf("enforce: attach %s (need CONFIG_BPF_LSM and `bpf` in /sys/kernel/security/lsm): %w", name, err)
+			return nil, attachLSMError(name, err)
 		}
 		g.links = append(g.links, l)
 	}

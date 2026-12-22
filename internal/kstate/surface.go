@@ -157,7 +157,11 @@ func (c Collector) sysctlInt(rel string) *int {
 }
 
 func hardenedEnough(raw, want string) bool {
-	rn, err1 := strconv.Atoi(strings.Fields(raw)[0])
+	fields := strings.Fields(raw)
+	if len(fields) == 0 {
+		return raw == want
+	}
+	rn, err1 := strconv.Atoi(fields[0])
 	wn, err2 := strconv.Atoi(want)
 	if err1 != nil || err2 != nil {
 		return raw == want

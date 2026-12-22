@@ -46,8 +46,8 @@ fi
 out="$work/serial.log"
 timeout "${VM_TIMEOUT:-300}" qemu-system-x86_64 "${accel[@]}" -m "${VM_MEM:-768}" -smp 2 \
 	-kernel "$kernel" -initrd "$work/initrd.gz" \
-	-append "console=ttyS0 panic=-1 quiet loglevel=3" \
-	-nographic -no-reboot -nic none | tee "$out" | grep --line-buffered VMTEST || true
+	-append "console=ttyS0 panic=-1 quiet loglevel=3${VM_APPEND_EXTRA:+ $VM_APPEND_EXTRA}" \
+	-nographic -no-reboot -nic none < /dev/null | tee "$out" | grep --line-buffered VMTEST || true
 
 if [ -n "${VM_EVENTLOG:-}" ]; then
 	sed -n 's/.*VMTEST EVENTLOG //p' "$out" | tr -d '\r' > "$VM_EVENTLOG"

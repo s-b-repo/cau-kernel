@@ -85,11 +85,14 @@ SEC("lsm/task_kill")
 int cau_task_kill(unsigned long long *ctx)
 {
 	struct task_struct *p = (void *)ctx[0];
+	int sig = (int)ctx[2];
 	int prior = (int)ctx[4];
 	__u32 target = tgid_of(p);
 
 	if (prior)
 		return prior;
+	if (sig == 0)
+		return 0; // signal 0 is a liveness probe and delivers no signal
 	if ((__u32)(bpf_get_current_pid_tgid() >> 32) == target)
 		return 0; // intra-process signalling stays allowed
 	return protected(target) ? -EPERM : 0;

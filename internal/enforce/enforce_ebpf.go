@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
@@ -79,6 +80,13 @@ func pinTaken(err error) bool { return errors.Is(err, os.ErrExist) }
 // unlink the pin the running resident's `enforce on|off/status` depends on.
 func residentBusyError(what, channel, path string) error {
 	return fmt.Errorf("enforce: another %s is already resident (%s %s is pinned); refusing to steal its control channel", what, channel, path)
+}
+
+func attachLSMError(what string, err error) error {
+	if errors.Is(err, syscall.EBUSY) {
+		return fmt.Errorf("enforce: attach %s failed with EBUSY (if `bpf` is already active in /sys/kernel/security/lsm, check CONFIG_FUNCTION_TRACER=y and CONFIG_DYNAMIC_FTRACE=y — Alpine linux-virt disables them — or conflicting ftrace/trampoline hooks): %w", what, err)
+	}
+	return fmt.Errorf("enforce: attach %s (need CONFIG_BPF_LSM and `bpf` in /sys/kernel/security/lsm): %w", what, err)
 }
 
 func bpffsDeniedMsg(pinPath string) string {
@@ -183,7 +191,7 @@ func Load(corePath string) (*Guard, error) {
 		removeCreatedPins(pinnedCtl, pinnedInode)
 		coll.Close()
 		lock.release()
-		return nil, fmt.Errorf("enforce: attach LSM (need CONFIG_BPF_LSM and `bpf` in /sys/kernel/security/lsm): %w", err)
+		return nil, attachLSMError("LSM", err)
 	}
 	return &Guard{coll: coll, lnk: l, core: core, created: true, lock: lock}, nil
 }
